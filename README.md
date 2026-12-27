@@ -2,7 +2,7 @@
 
 🦜 **Welcome!** This repository contains the documentation build pipeline for LangChain projects.
 
-* 🏠 [`docs.langchain.com`](https://docs.langchain.com) is our docs home, centralizing LangChain, LangGraph, LangSmith, and LangChain Labs (Deep Agents, Open SWE, Open Agent Platform). This site is hosted on [Mintlify](https://mintlify.com).
+* 🏠 [`docs.langchain.com`](https://docs.langchain.com) is our docs home, centralizing documentation for LangChain, LangGraph, LangSmith, and LangChain Labs (Deep Agents, Open SWE, Open Agent Platform). This site is hosted on [Mintlify](https://mintlify.com).
 * 🛠️ [`reference.langchain.com`](https://reference.langchain.com/python/) hosts generated API reference for LangChain, LangGraph, LangSmith, and integration packages. That site is **not** built from this repository (no reference build scripts or output live here).
   * [`Python reference`](https://reference.langchain.com/python/)
   * [`JavaScript/TypeScript reference`](https://reference.langchain.com/javascript/)
@@ -103,8 +103,10 @@ API reference is generated and deployed outside this repo. Browse [Python](https
 
 * `make dev` - Start development mode with file watching and live rebuild
 * `make build` - Build documentation to `./build` directory
-* `make broken-links` - Check for broken links in documentation
-* `make broken-links-with-anchors` - Check for broken links + check links with anchors
+* `make broken-links-with-anchors` - Check for broken links, including anchors (the check CI runs)
+* `make broken-links` - Check for broken links, without anchors
+* `make check-orphans` - Report files in `src/` that nothing uses (pages excluded)
+* `make clean-orphans` - Delete those files, keeping any that another file still mentions
 * `make install` - Install all dependencies and link authoring skills
 * `make clean` - Remove build artifacts
 * `make test` - Run the test suite
@@ -166,7 +168,7 @@ Codespell is configured in `pyproject.toml` under `[tool.codespell]`:
 You can also follow these steps to enable `vale` with VS Code or Cursor:
 
 1. Install the [Vale extension](https://marketplace.visualstudio.com/items?itemName=chrischinchilla.vale-vscode) (Vale by Chris Chinchilla)
-2. Install Vale CLI: `brew install vale` (macOS) or see [Vale installation](https://vale.sh/docs/vale-cli/installation/) for other platforms
+2. Install Vale CLI: `brew install vale` (macOS) or see [Vale installation](https://vale.sh/docs/install) for other platforms
 3. Navigate to the Vale extension settings:
    - Set `Vale CLI: Config` to the absolute path to `.vale.ini` (in the root of this repo)
    - Set `Vale CLI: Min Alert Level` to `suggestion` (many rules are coded as suggestions)
@@ -245,7 +247,7 @@ If you use nvm: `nvm use 22 && npm install -g mint@latest`, then run `make expor
 
 Then run **`make htmltest`** to unpack that zip under `build/mint-export-htmltest-unpacked/` and run [htmltest](https://github.com/wjdp/htmltest) on the static HTML. Install htmltest first (for example `brew install htmltest`, or the [install script](https://github.com/wjdp/htmltest#installation)). By default it checks **external URLs only** (`htmltest-mint-export.yml`), because mint export does not emit a complete page set for reliable internal link checks. Pass extra flags via `HTMLTEST_ARGS` if needed. If you exported to a different file, set `EXPORT_ZIP` (for example `make htmltest EXPORT_ZIP=build/my-export.zip`).
 
-**`make export-htmltest`** runs **`make export`** and then **`make htmltest`** in one go.
+**`make export-htmltest`** runs **`make export`** with `--disable-openapi` and `STRIP_URL_STUBS=1`, then **`make htmltest`**. OpenAPI is skipped because Mintlify export fails on incompatible schemas in the LangSmith OpenAPI specs (`impossible schema combination`). Pages with `url:` frontmatter (sidebar redirect stubs that answer with HTTP 307) are deleted from `build/` only, via `scripts/strip_url_stubs_for_export.py`, because mint export treats those 307s as generation failures. Htmltest only checks external URLs. Use plain **`make export`** when you need OpenAPI pages or redirect stubs in the offline zip.
 
 ### Warning: page doesn't exist
 

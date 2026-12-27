@@ -38,8 +38,8 @@ src/
 │   │   ├── return-a-string.py
 │   │   └── return-a-string.ts
 │   ├── langgraph/
-│   │   ├── langgraph-sql-agent.py
-│   │   └── langgraph-sql-agent.ts
+│   │   ├── langgraph-sql-agent-stream-agent.py
+│   │   └── langgraph-sql-agent-stream-agent.ts
 │   ├── deepagents/
 │   │   └── example-skill.py
 │   └── langsmith/
@@ -56,7 +56,7 @@ src/
         └── ...
 ```
 
-**Prefer one file per doc page or topic**: Collocate related snippets in a single code sample file whenever they belong to the same MDX page, tutorial flow, or feature (for example, setup plus invocation, or a do/don't pair). Use multiple `:snippet-start:` / `:snippet-end:` pairs in that file rather than splitting into several `.py` or `.ts` files. Reserve separate files for unrelated samples or when a page genuinely needs independent test entry points.
+**Prefer one file per doc page or topic**: Collocate related snippets in a single code sample file whenever they belong to the same MDX page, tutorial flow, or feature (for example, setup plus invocation, or a do/don't pair). Use multiple `:snippet-start:` / `:snippet-end:` pairs in that file rather than splitting into several `.py` or `.ts` files. Reserve separate files for unrelated samples, when a page genuinely needs independent test entry points, or when the sample should get a CI-managed **View example trace** Card (`make update-code-sample-traces` / `code_sample_tracing.py` require exactly one snippet per file).
 
 **More than one snippet in one file**: A single code sample file can contain more than one named snippet using different `:snippet-start: snippet-name` and `:snippet-end:` pairs. Each snippet must have a unique name. Shared imports, helpers, and `:remove-start:` test harness code live once in the file; only the fenced regions between snippet tags appear in the generated MDX snippets.
 
@@ -74,7 +74,7 @@ Within a single TypeScript file, `:remove-start:` blocks and snippet regions sha
 
 ### 1. Create the code sample file
 
-Place the file under `src/code-samples/` in the folder for the product: `langchain/`, `langgraph/`, `deepagents/`, or `langsmith/` (for example, `src/code-samples/langgraph/langgraph-sql-agent.py` for LangGraph docs).
+Place the file under `src/code-samples/` in the folder for the product: `langchain/`, `langgraph/`, `deepagents/`, or `langsmith/` (for example, `src/code-samples/langgraph/langgraph-sql-agent-stream-agent.py` for LangGraph docs).
 
 Use a descriptive filename, for example, `return-a-string.py`, `return-a-string.ts`, or `traceable-pipeline.java`. When a doc page needs several code blocks for the same feature, add them as multiple snippets in one Python file (for example, `rubric-configure.py` with `rubric-configure-py` and `rubric-invoke-py`) instead of creating `rubric-configure.py` and `rubric-invoke.py`. For TypeScript, use one file per snippet when module-scope imports or bindings would conflict (see **When to split TypeScript samples into separate files** above).
 
@@ -150,7 +150,7 @@ Place `:remove-start:` blocks **after** the snippet when you can, so the harness
 # :snippet-start: example-py
 from deepagents import create_deep_agent
 
-agent = create_deep_agent(model="google_genai:gemini-3.6-flash")
+agent = create_deep_agent(model="google_genai:gemini-4-hydrogen")
 # :snippet-end:
 
 # :remove-start:
@@ -242,6 +242,8 @@ make test-code-samples
 
 For multiple files: `FILES="path1 path2"`. Fix any failures before proceeding—do not extract snippets until the samples pass.
 
+To run one product's samples, set `CODE_SAMPLE_PATHS` to space-separated directories under `src/code-samples/`, for example `CODE_SAMPLE_PATHS="src/code-samples/langsmith" make test-code-samples`. It also narrows an explicit `FILES` list. CI runs one matrix leg per product this way (`oss` covers `langchain/`, `langgraph/`, and `deepagents/`; `langsmith` covers `langsmith/`), so a failure in one product never turns the other product's check red. A new top-level directory under `src/code-samples/` must be added to a leg in `.github/workflows/test-code-samples.yml`, or the workflow fails its coverage check.
+
 Java files (`.java`) under `src/code-samples/` are run using `jbang`. To keep CI green, Java samples must:
 
 - Print at least one line of output so it's obvious the sample ran
@@ -328,7 +330,7 @@ Replace the inline code blocks with the snippet components:
 
 - Reads `*.snippet.*.py` and `*.snippet.*.ts` from `src/code-samples-generated/`
 - Wraps content in fenced code blocks (`` ```python `` or `` ```ts ``)
-- When a snippet contains a model string, expands it into a Mintlify `<CodeGroup>` with the seven quickstart provider tabs (Google, OpenAI, Anthropic, OpenRouter, Fireworks, Baseten, Ollama):
+- When a snippet contains a model string, expands it into a Mintlify `<CodeGroup>` with the quickstart provider tabs (Google, OpenAI, Anthropic, OpenRouter, Fireworks, Baseten, Ollama, Vercel AI Gateway):
   - Python: `model="…"` or `model = "…"`
   - TypeScript: `model: "…"` or `model = "…"` (including `let model = "…"`)
   - Only the quoted model ID is swapped per tab, so assignment vs property syntax is preserved
@@ -339,6 +341,7 @@ To support additional languages, add config entries in that script.
 
 ## Guidelines
 
+- **Prefer the plainest thing that runs.** Keep the snippet verbatim from the page, add hidden harness code only where CI differs from a reader's machine (a missing env var, a dataset name that must be cleared first), and do not add options, inputs, or indirection nobody asked for. The same applies to the runner and workflow around the samples: one job per product, re-run a job from the GitHub UI rather than adding an input for it, read what GitHub already knows (job names, conclusions) rather than passing artifacts around. If a change needs a diagram to explain, it is too much.
 - **Run snippet code in tests** — `:remove-start:` harnesses must not exit before the snippet runs. Let imports, constructors, and configuration execute so `make test-code-samples` catches wrong signatures, renamed options, and broken import paths. Put `SystemExit` / `process.exit` only after the snippet (or use them to skip a trailing blocking call such as `server.start()`, not the whole sample).
 - **Collocate related snippets** in one code sample file per doc page or feature when possible (Python and Java). Import each generated MDX snippet separately in the MDX file (for example, `<RubricConfigurePy />` then `<RubricInvokePy />` from the same source file). For TypeScript, split into separate `.ts` files when snippets duplicate imports or top-level bindings; still import each generated MDX snippet in the MDX file the same way.
 - Do not mock LangChain internals (for example `unittest.mock.patch` on `init_chat_model` helpers) so that imports resolve real chat model instances. Do not use fake chat models in docs code samples (for example `GenericFakeChatModel`, `FakeListChatModel`, or other `langchain_core` testing fakes). Wire a real chat model (for example `ChatOpenAI`) so snippets match what readers run; `make test-code-samples` requires a valid API key when the sample calls the model.
@@ -347,6 +350,6 @@ To support additional languages, add config entries in that script.
 - Run `make lint` once the code sample is written; fix any issues (or run `make format` to auto-fix).
 - Do not add code samples to linting ignore rules when making lint-related changes—fix the code instead.
 - `src/code-samples-generated/` is gitignored; regenerate with `make code-snippets`, narrowing to specific files with `CODE_SNIPPET_SOURCES` while iterating.
-- Reference `CLAUDE.md` and `AGENTS.md` for docs style and rules.
+- Reference `AGENTS.md` for docs style and rules.
 - Use `:::python` and `:::js` fences for language-specific content; the build produces separate Python and JavaScript doc versions.
 - For python tests, try to correct the type rather than adding `# type: ignore[arg-type]`
